@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Radar Terminal - Phase 1</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --radar-green: #00ff41;
+            --radar-bg: #050a05;
+            --danger-red: #ff3333;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--radar-bg);
+            color: var(--radar-green);
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+        }
+
+        /* --- ЭФФЕКТ ИНЕЯ --- */
+        #frost-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+            background: 
+                radial-gradient(circle, transparent 30%, rgba(200, 230, 255, 0.4) 100%),
+                url('https://www.transparenttextures.com/patterns/frozen-wall.png');
+            opacity: 0; /* Управляется через JS */
+            transition: opacity 10s ease-in-out;
+        }
+
+        /* --- РАДАР --- */
+        .radar-container {
+            position: relative;
+            width: 90vw;
+            height: 90vw;
+            max-width: 500px;
+            max-height: 500px;
+            margin: 20px auto;
+            border: 2px solid var(--radar-green);
+            border-radius: 50%;
+            background: repeating-radial-gradient(
+                circle,
+                transparent 0,
+                transparent 49px,
+                rgba(0, 255, 65, 0.1) 50px
+            );
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.2);
+        }
+
+        /* Сканирующий луч */
+        .beam {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 50%;
+            height: 50%;
+            background: conic-gradient(from 0deg, var(--radar-green) 0deg, transparent 90deg);
+            transform-origin: top left;
+            animation: scan 4s linear infinite;
+            opacity: 0.3;
+        }
+
+        /* Точки на радаре */
+        .point {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        .me { background-color: var(--radar-green); top: 50%; left: 50%; }
+        
+        .entity { 
+            background-color: var(--danger-red); 
+            top: 20%; 
+            left: 70%; 
+            animation: pulse 2s infinite;
+            display: none; /* Появится при приближении "Оно" */
+        }
+
+        /* --- ИНТЕРФЕЙС ТЕРМИНАЛА --- */
+        .status-panel {
+            padding: 20px;
+            text-transform: uppercase;
+            font-size: 14px;
+        }
+
+        .glitch {
+            animation: glitch-text 0.2s infinite;
+            display: none;
+        }
+
+        @keyframes scan {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            50% { opacity: 0.3; transform: translate(-50%, -50%) scale(1.5); }
+            100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        @keyframes glitch-text {
+            0% { transform: translate(0); text-shadow: 2px 0 red, -2px 0 blue; }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(2px, -2px); }
+            100% { transform: translate(0); }
+        }
+
+        .btn-test {
+            display: block;
+            margin: 10px auto;
+            background: transparent;
+            border: 1px solid var(--radar-green);
+            color: var(--radar-green);
+            padding: 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="frost-overlay"></div>
+
+    <div class="status-panel">
+        <div>Система: <span id="system-status">Активна</span></div>
+        <div id="danger-warn" class="glitch" style="color: var(--danger-red);">ВНИМАНИЕ: ОБЪЕКТ РЯДОМ</div>
+        <div>Дистанция до цели: <span id="distance">---</span></div>
+    </div>
+
+    <div class="radar-container">
+        <div class="beam"></div>
+        <div class="point me"></div>
+        <div id="enemy" class="point entity"></div>
+    </div>
+
+    <button class="btn-test" onclick="triggerDanger()">ТЕСТ: ПРИБЛИЖЕНИЕ "ОНО"</button>
+    <button class="btn-test" onclick="triggerFrost()">ТЕСТ: ЗАМОРОЗКА</button>
+
+    <script>
+        // Инициализация Telegram WebApp
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Развернуть на весь экран
+
+        function triggerDanger() {
+            const enemy = document.getElementById('enemy');
+            const warn = document.getElementById('danger-warn');
+            const dist = document.getElementById('distance');
+            
+            enemy.style.display = 'block';
+            warn.style.display = 'block';
+            dist.innerText = '14 метров';
+            
+            // Глитч эффект на весь экран на секунду
+            document.body.style.filter = 'invert(1)';
+            setTimeout(() => { document.body.style.filter = 'none'; }, 150);
+        }
+
+        function triggerFrost() {
+            const frost = document.getElementById('frost-overlay');
+            const status = document.getElementById('system-status');
+            
+            frost.style.opacity = '1';
+            status.innerText = 'КРИТИЧЕСКАЯ ТЕМПЕРАТУРА';
+            status.style.color = 'var(--danger-red)';
+        }
+
+        // Можно считывать параметры из URL (например, ?state=frost)
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('state') === 'frost') {
+            triggerFrost();
+        }
+    </script>
+</body>
+</html>
